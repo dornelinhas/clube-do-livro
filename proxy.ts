@@ -19,7 +19,7 @@ export async function proxy(request: NextRequest) {
     },
   )
   const { data } = await supabase.auth.getClaims()
-  if (!data?.claims && request.nextUrl.pathname !== '/login') {
+  if (!data?.claims && !['/login', '/auth/confirmar'].includes(request.nextUrl.pathname)) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     url.search = ''
