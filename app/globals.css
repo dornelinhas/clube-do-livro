@@ -154,3 +154,6 @@ main.estreito { max-width: 30rem; margin: 0 auto; }
   .login-arte img { width: 16rem; }
   .login form { margin: 0 auto; }
 }
+
+.nota-numeros { color: var(--suave); font-size: 0.93rem; margin: 0.6rem 0 0; }
+.login form p { margin-top: 1rem; }

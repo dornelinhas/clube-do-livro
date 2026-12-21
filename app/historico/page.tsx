@@ -13,7 +13,7 @@ export default async function Historico() {
 
   return (
     <Moldura titulo="Histórico de alterações" sub="Quem mudou o quê, e quando.">
-      {error && <p className="erro">Não foi possível ler o histórico: {error.message}</p>}
+      {error && <p className="erro">Não foi possível ler o histórico agora. Tente de novo em alguns instantes.</p>}
       {data?.length === 0 && <p>Nenhuma alteração ainda.</p>}
       {data?.map((h: Linha) => {
         const e = Object.values(ENTIDADES).find((x) => x.tabela === h.table_name)!

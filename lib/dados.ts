@@ -9,6 +9,6 @@ const ORDEM: Record<string, string> = {
 export async function ler(tabela: string): Promise<Linha[]> {
   const supabase = await createClient()
   const { data, error } = await supabase.from(tabela).select('*').order(ORDEM[tabela]).order('id')
-  if (error) throw new Error(`Não foi possível ler ${tabela}: ${error.message}`)
+  if (error) { console.error(`Erro ao ler ${tabela}`, error); throw new Error('Não foi possível carregar os dados.') }
   return data
 }

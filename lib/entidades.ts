@@ -3,7 +3,7 @@ import { CONFIRMADOS, ESPERANDO, br, cabeFollowUp, hoje, type Linha } from './re
 export type Campo = {
   k: string
   r: string
-  t?: 'texto' | 'longo' | 'data' | 'simnao' | 'numero' | 'opcoes' | 'link' | 'ciclo'
+  t?: 'texto' | 'longo' | 'data' | 'simnao' | 'numero' | 'opcoes' | 'link' | 'ciclo' | 'convidado' | 'parceria'
   o?: string[]
   obrigatorio?: boolean
   ajuda?: string
@@ -163,7 +163,15 @@ export const ENTIDADES: Record<string, Entidade> = {
       f.next_step && `Próximo passo: ${f.next_step}`,
       f.notes,
     ],
-    status: { k: 'status', o: ['Ativa, sem divulgação', 'Rascunho pronto, referência pendente', 'Não feitos', 'Em andamento', 'Enviado', 'Aprovado', 'Não aprovado', 'Encerrado'] },
+    status: {
+      k: 'status',
+      o: [
+        'Ativa, sem divulgação', 'Rascunho pronto, referência pendente', 'Estudado como coletivo, decisão em janeiro',
+        'Decisão em janeiro', 'Acompanhar em janeiro e fevereiro', 'Aguardando abertura', 'Preparando candidatura',
+        'Em análise', 'Não feitos', 'Em andamento', 'Enviado', 'Aprovado', 'Não aprovado',
+        'Não tentar nesta edição', 'Encerrado',
+      ],
+    },
     campos: [
       { k: 'name', r: 'Nome', obrigatorio: true },
       { k: 'kind', r: 'Tipo' },
@@ -205,6 +213,8 @@ export const ENTIDADES: Record<string, Entidade> = {
       { k: 'suggestion', r: 'Sugestão registrada', t: 'longo' },
       { k: 'draft_location', r: 'Onde está o texto pronto' },
       { k: 'cycle_id', r: 'Ciclo', t: 'ciclo' },
+      { k: 'guest_id', r: 'Convidado ligado', t: 'convidado', ajuda: 'Se ligar, marcar como enviada atualiza a próxima ação do convidado.' },
+      { k: 'partnership_id', r: 'Parceria ligada', t: 'parceria', ajuda: 'Se ligar, marcar como enviada atualiza a próxima ação da parceria.' },
       { k: 'due_date', r: 'Prazo', t: 'data' },
       { k: 'sent_at', r: 'Data de envio', t: 'data' },
       { k: 'resolved_at', r: 'Data de resolução', t: 'data' },
@@ -250,7 +260,13 @@ export const ENTIDADES: Record<string, Entidade> = {
     nome: 'dados do projeto',
     fixo: true,
     titulo: (p) => p.name,
-    resumo: (p) => [p.description, `E-mails enviados: ${p.emails_sent}`, `Convites em acompanhamento: ${p.invites_tracked}`, `Rascunhos no Gmail: ${p.gmail_drafts}`],
+    resumo: (p) => [
+      p.description,
+      `E-mails enviados: ${p.emails_sent} (número manual)`,
+      `Convites em acompanhamento: ${p.invites_tracked} (número manual)`,
+      `Rascunhos no Gmail: ${p.gmail_drafts} (número manual)`,
+      p.updated_at && `Números atualizados em ${br(String(p.updated_at).slice(0, 10))}`,
+    ],
     campos: [
       { k: 'name', r: 'Nome', obrigatorio: true },
       { k: 'description', r: 'Descrição', t: 'longo' },
