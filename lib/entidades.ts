@@ -1,4 +1,4 @@
-import { br, cabeFollowUp, hoje, type Linha } from './regras'
+import { CONFIRMADOS, ESPERANDO, br, cabeFollowUp, hoje, type Linha } from './regras'
 
 export type Campo = {
   k: string
@@ -19,6 +19,8 @@ export type Entidade = {
   acoes?: Acao[]
   csv?: boolean
   fixo?: boolean
+  linha?: (l: Linha, ciclo?: string) => (string | false | null | undefined)[]
+  abas?: { r: string; f: (l: Linha) => boolean }[]
 }
 
 const doc: Campo = { k: 'document_url', r: 'Link de documento', t: 'link' }
@@ -68,6 +70,13 @@ export const ENTIDADES: Record<string, Entidade> = {
     ],
   },
   convidados: {
+    linha: (g) => [g.institution, g.next_action],
+    abas: [
+      { r: 'Todos', f: () => true },
+      { r: 'Confirmados e interesse', f: (g) => CONFIRMADOS.includes(g.status) || g.status === 'Interesse confirmado' },
+      { r: 'Aguardando', f: (g) => ESPERANDO.includes(g.status) },
+      { r: 'Fora ou em pausa', f: (g) => !CONFIRMADOS.includes(g.status) && g.status !== 'Interesse confirmado' && !ESPERANDO.includes(g.status) },
+    ],
     tabela: 'guests',
     nome: 'convidado',
     csv: true,
@@ -106,6 +115,14 @@ export const ENTIDADES: Record<string, Entidade> = {
     ],
   },
   parcerias: {
+    linha: (p) => [p.status, p.next_action],
+    abas: [
+      { r: 'Todas', f: () => true },
+      { r: 'Ativas', f: (p) => p.is_active },
+      { r: 'Depende de mim', f: (p) => ['resposta pronta aguardando envio', 'decisão pendente'].includes(p.status_group) },
+      { r: 'Em andamento', f: (p) => ['aguardando retorno', 'em conversa', 'canal a confirmar'].includes(p.status_group) },
+      { r: 'Encerradas', f: (p) => p.status_group === 'encerrada sem responder' },
+    ],
     tabela: 'partnerships',
     nome: 'parceria',
     csv: true,
@@ -135,6 +152,7 @@ export const ENTIDADES: Record<string, Entidade> = {
     ],
   },
   financiamento: {
+    linha: (f) => [f.deadline && `Prazo ${br(f.deadline)}`, f.possible_amount, f.next_step],
     tabela: 'funding',
     nome: 'frente de financiamento',
     titulo: (f) => f.name,
@@ -157,6 +175,7 @@ export const ENTIDADES: Record<string, Entidade> = {
     ],
   },
   pendencias: {
+    linha: (t) => [t.person_or_org, t.suggestion],
     tabela: 'tasks',
     nome: 'pendência',
     csv: true,
@@ -193,6 +212,7 @@ export const ENTIDADES: Record<string, Entidade> = {
     ],
   },
   prazos: {
+    linha: (p) => [p.time, p.kind, p.notes],
     tabela: 'deadlines',
     nome: 'prazo',
     csv: true,
@@ -212,6 +232,7 @@ export const ENTIDADES: Record<string, Entidade> = {
     ],
   },
   documentos: {
+    linha: (d) => [d.notes],
     tabela: 'documents',
     nome: 'documento',
     titulo: (d) => d.title,
@@ -224,6 +245,7 @@ export const ENTIDADES: Record<string, Entidade> = {
     ],
   },
   projeto: {
+    linha: (p) => [`${p.emails_sent} e-mails enviados`, `${p.invites_tracked} convites em acompanhamento`],
     tabela: 'project_info',
     nome: 'dados do projeto',
     fixo: true,

@@ -2,11 +2,13 @@
 
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ENTIDADES, TIPOS_TAREFA, type Campo } from '@/lib/entidades'
-import { CONFIRMADOS, alertasDeCiclo, temCPF, type Linha } from '@/lib/regras'
+import { CONFIRMADOS, alertasDeCiclo, cabeFollowUp, temCPF, type Linha } from '@/lib/regras'
 import { baixarCSV } from '@/lib/csv'
+import { MESES, iniciais, situacaoDoCiclo, tom } from '@/lib/visual'
+import { br } from '@/lib/regras'
 
 type Props = {
   tipo: string
@@ -26,6 +28,9 @@ export default function Lista({ tipo, linhas, ciclos = [], convidados = [], padr
   const [grupo, setGrupo] = useState('')
   const [abertas, setAbertas] = useState(true)
   const [editando, setEditando] = useState<Linha | null>(null)
+  const [aba, setAba] = useState(0)
+  const [vendoId, setVendoId] = useState<string | null>(null)
+  const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
 
@@ -41,6 +46,7 @@ export default function Lista({ tipo, linhas, ciclos = [], convidados = [], padr
       (!busca || semAcento([e.titulo(l), l.person_or_org, l.institution, l.contact_name].join(' ')).includes(semAcento(busca))) &&
       (!ciclo || l.cycle_id === ciclo) &&
       (!status || l[e.status!.k] === status) &&
+      (!e.abas || compacta || e.abas[aba].f(l)) &&
       (tipo !== 'pendencias' || ((!grupo || l.kind === grupo) && (!abertas || (!l.sent_at && !l.resolved_at)))),
   )
 
@@ -53,6 +59,7 @@ export default function Lista({ tipo, linhas, ciclos = [], convidados = [], padr
       setErro('Não foi possível salvar. ' + (error?.message ?? 'Saia, entre de novo e tente outra vez.'))
       return false
     }
+    setAviso('Salvo')
     router.refresh()
     return true
   }
@@ -116,76 +123,185 @@ export default function Lista({ tipo, linhas, ciclos = [], convidados = [], padr
     return <input type={type} list={e.status?.k === c.k ? 'opcoes-status' : undefined} {...base} />
   }
 
+  const vendo = linhas.find((l) => l.id === vendoId)
+
+  useEffect(() => {
+    if (!aviso) return
+    const t = setTimeout(() => setAviso(''), 2500)
+    return () => clearTimeout(t)
+  }, [aviso])
+  useEffect(() => {
+    const fechar = (x: KeyboardEvent) => {
+      if (x.key !== 'Escape') return
+      if (editando) setEditando(null)
+      else setVendoId(null)
+    }
+    addEventListener('keydown', fechar)
+    return () => removeEventListener('keydown', fechar)
+  }, [editando])
+
+  const seletor = (l: Linha) =>
+    e.status && (
+      <select className={`selo ${tom(l[e.status.k])}`} aria-label={`Status de ${e.titulo(l)}`} disabled={ocupado} value={l[e.status.k] ?? ''} onChange={(x) => mudarStatus(l, x.target.value)}>
+        {!l[e.status.k] && <option value="">Sem status</option>}
+        {opcoes.map((o) => <option key={o}>{o}</option>)}
+      </select>
+    )
+  const acoes = (l: Linha, todas?: boolean) => {
+    const a = e.acoes?.filter((x) => x.quando(l)) ?? []
+    return (todas ? a : a.slice(0, 1)).map((x) => (
+      <button key={x.r} className="btn leve pequeno" disabled={ocupado} onClick={() => atualizar(l.id, x.muda(l))}>{x.r}</button>
+    ))
+  }
+
+  function marcador(l: Linha) {
+    if (tipo === 'prazos')
+      return l.date ? (
+        <span className="data"><b>{l.date.slice(8)}</b>{MESES[Number(l.date.slice(5, 7)) - 1]}</span>
+      ) : (
+        <span className="data vazia"><b>?</b>sem data</span>
+      )
+    if (tipo === 'pendencias') return <span className={`ponto ${l.sent_at || l.resolved_at ? 'verde' : l.kind === 'aguardando_retorno' ? 'azul' : 'ouro'}`} />
+    return <span className="avatar" aria-hidden="true">{iniciais(e.titulo(l))}</span>
+  }
+
+  const item = (l: Linha) => (
+    <article key={l.id} className="item">
+      {marcador(l)}
+      <button className="item-texto" onClick={() => setVendoId(l.id)}>
+        <strong>{e.titulo(l)}</strong>
+        <span>{e.linha?.(l, nomeCiclo(l.cycle_id)).filter(Boolean).join(' · ')}</span>
+        {l.contact_alert && <em className="etiqueta vermelho">{l.contact_alert}</em>}
+        {tipo === 'convidados' && cabeFollowUp(l) && <em className="etiqueta">Cabe follow-up</em>}
+      </button>
+      <div className="item-acoes">
+        {tipo === 'documentos' && /^https?:\/\//i.test(l.url) && <a className="btn leve pequeno" href={l.url} target="_blank" rel="noopener noreferrer">Abrir</a>}
+        {seletor(l)}
+        {tipo !== 'convidados' && acoes(l)}
+      </div>
+    </article>
+  )
+
+  // Agrupa a lista para ficar fácil de varrer com os olhos.
+  function grupos(): [string, Linha[]][] {
+    if (compacta) return [['', visiveis]]
+    if (tipo === 'convidados')
+      return [...ciclos.map((c): [string, Linha[]] => [`${c.month_name} · ${c.book_title}`, visiveis.filter((l) => l.cycle_id === c.id)]), ['Sem ciclo', visiveis.filter((l) => !l.cycle_id)]]
+    if (tipo === 'pendencias')
+      return Object.entries(TIPOS_TAREFA).map(([k, r]) => [r, visiveis.filter((l) => l.kind === k)])
+    if (tipo === 'prazos') {
+      const mes = (l: Linha) => (l.date ? new Date(l.date + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : 'Sem data definida')
+      return [...new Set(visiveis.map(mes))].map((m) => [m, visiveis.filter((l) => mes(l) === m)])
+    }
+    return [['', visiveis]]
+  }
+
   return (
     <section>
       {!compacta && !e.fixo && (
-        <div className="filtros">
-          <input placeholder="Buscar por nome" aria-label="Buscar por nome" value={busca} onChange={(x) => setBusca(x.target.value)} />
-          {temCiclo && (
-            <select aria-label="Filtrar por ciclo" value={ciclo} onChange={(x) => setCiclo(x.target.value)}>
-              <option value="">Todos os ciclos</option>
-              {ciclos.map((c) => <option key={c.id} value={c.id}>{c.month_name}</option>)}
-            </select>
+        <>
+          {e.abas && (
+            <div className="abas">
+              {e.abas.map((a, i) => (
+                <button key={a.r} className={aba === i ? 'ativa' : ''} onClick={() => setAba(i)}>{a.r}<b>{linhas.filter(a.f).length}</b></button>
+              ))}
+            </div>
           )}
-          {e.status && (
-            <select aria-label="Filtrar por status" value={status} onChange={(x) => setStatus(x.target.value)}>
-              <option value="">Todos os status</option>
-              {opcoes.map((o) => <option key={o}>{o}</option>)}
-            </select>
+          {tipo === 'pendencias' && (
+            <div className="abas">
+              {[['', 'Todas'], ...Object.entries(TIPOS_TAREFA)].map(([k, r]) => (
+                <button key={k} className={grupo === k ? 'ativa' : ''} onClick={() => setGrupo(k)}>
+                  {r}<b>{linhas.filter((l) => (!k || l.kind === k) && (!abertas || (!l.sent_at && !l.resolved_at))).length}</b>
+                </button>
+              ))}
+            </div>
           )}
-        </div>
-      )}
-      {tipo === 'pendencias' && !compacta && (
-        <div className="filtros">
-          {[['', 'Todas'], ...Object.entries(TIPOS_TAREFA)].map(([k, r]) => (
-            <button key={k} className={grupo === k ? '' : 'leve'} onClick={() => setGrupo(k)}>
-              {r} ({linhas.filter((l) => (!k || l.kind === k) && (!abertas || (!l.sent_at && !l.resolved_at))).length})
-            </button>
-          ))}
-          <label className="linha"><input type="checkbox" checked={abertas} onChange={(x) => setAbertas(x.target.checked)} /> Só as abertas</label>
-        </div>
-      )}
-      <div className="filtros">
-        {!e.fixo && <button onClick={() => { setErro(''); setEditando({ ...padrao }) }}>Adicionar {e.nome}</button>}
-        {e.csv && !compacta && (
-          <button className="leve" onClick={() => baixarCSV(tipo, e.campos, visiveis, nomeCiclo)}>Exportar CSV</button>
-        )}
-        {!compacta && !e.fixo && <span>{visiveis.length} na lista</span>}
-      </div>
-      {erro && !editando && <p className="erro" role="alert">{erro}</p>}
-
-      {visiveis.map((l) => (
-        <article key={l.id} className="cartao">
-          <h3>{tipo === 'ciclos' ? <Link href={`/ciclos/${l.id}`}>{e.titulo(l)}</Link> : e.titulo(l)}</h3>
-          {l.contact_alert && <p className="alerta">{l.contact_alert}</p>}
-          {tipo === 'ciclos' && alertasDeCiclo(l, convidados).alertas.map((a) => <p key={a} className="alerta">{a}</p>)}
-          {tipo === 'ciclos' && (
-            <p>Convidados: {convidados.filter((g) => g.cycle_id === l.id).map((g) => `${g.name} (${g.status})`).join('; ') || 'nenhum'}</p>
-          )}
-          {e.resumo(l, nomeCiclo(l.cycle_id)).filter(Boolean).map((t, i) => <p key={i}>{t}</p>)}
-          {[l.url, l.document_url].filter((u) => /^https?:\/\//i.test(u ?? '')).map((u) => (
-            <p key={u}><a href={u} target="_blank" rel="noopener noreferrer">Abrir documento</a></p>
-          ))}
-          <div className="botoes">
+          <div className="filtros">
+            <input type="search" placeholder="Buscar por nome" aria-label="Buscar por nome" value={busca} onChange={(x) => setBusca(x.target.value)} />
+            {temCiclo && (
+              <select aria-label="Filtrar por ciclo" value={ciclo} onChange={(x) => setCiclo(x.target.value)}>
+                <option value="">Todos os ciclos</option>
+                {ciclos.map((c) => <option key={c.id} value={c.id}>{c.month_name}</option>)}
+              </select>
+            )}
             {e.status && (
-              <select aria-label={`Status de ${e.titulo(l)}`} disabled={ocupado} value={l[e.status.k] ?? ''} onChange={(x) => mudarStatus(l, x.target.value)}>
-                {!l[e.status.k] && <option value="">Sem status</option>}
+              <select aria-label="Filtrar por status" value={status} onChange={(x) => setStatus(x.target.value)}>
+                <option value="">Todos os status</option>
                 {opcoes.map((o) => <option key={o}>{o}</option>)}
               </select>
             )}
-            {e.acoes?.filter((a) => a.quando(l)).map((a) => (
-              <button key={a.r} disabled={ocupado} onClick={() => atualizar(l.id, a.muda(l))}>{a.r}</button>
-            ))}
-            <button className="leve" onClick={() => { setErro(''); setEditando(l) }}>Editar</button>
-            {!e.fixo && <button className="leve" disabled={ocupado} onClick={() => excluir(l)}>Excluir</button>}
+            {tipo === 'pendencias' && (
+              <label className="linha"><input type="checkbox" checked={abertas} onChange={(x) => setAbertas(x.target.checked)} /> Só abertas</label>
+            )}
+            {e.csv && <button className="btn leve" onClick={() => baixarCSV(tipo, e.campos, visiveis, nomeCiclo)}>Exportar CSV</button>}
+            <button className="btn" onClick={() => { setErro(''); setEditando({ ...padrao }) }}>+ Adicionar {e.nome}</button>
           </div>
-        </article>
-      ))}
-      {!visiveis.length && <p>Nada por aqui com esses filtros.</p>}
+        </>
+      )}
+      {erro && !editando && <p className="erro" role="alert">{erro}</p>}
+
+      {tipo === 'ciclos' && !compacta ? (
+        <div className="grade">
+          {visiveis.map((l) => {
+            const s = situacaoDoCiclo(l, convidados)
+            return (
+              <article key={l.id} className={`ciclo ${s.tom}`}>
+                <Link href={`/ciclos/${l.id}`}>
+                  <span className="mes">{l.month_name}</span>
+                  <h3>{l.book_title}</h3>
+                  <span className="autor">{l.book_author}</span>
+                  <span className="quem"><em className={`selo ${s.tom}`}>{s.rotulo}</em>{s.nome}</span>
+                  <span className="quando">Aula {br(l.class_date)}{l.class_time ? `, ${l.class_time}` : ''}</span>
+                  {alertasDeCiclo(l, convidados).alertas.map((a) => <span key={a} className="etiqueta vermelho">{a}</span>)}
+                </Link>
+              </article>
+            )
+          })}
+        </div>
+      ) : (
+        grupos().filter(([, g]) => g.length).map(([titulo, g]) => (
+          <div key={titulo} className="grupo">
+            {titulo && <h2>{titulo}<b>{g.length}</b></h2>}
+            <div className="painel">{g.map(item)}</div>
+          </div>
+        ))
+      )}
+      {!visiveis.length && <p className="vazio">{tipo === 'pendencias' ? 'Nada pendente aqui.' : 'Nada por aqui com esses filtros.'}</p>}
+      {compacta && !e.fixo && <button className="btn leve pequeno" onClick={() => { setErro(''); setEditando({ ...padrao }) }}>+ Adicionar {e.nome}</button>}
+
+      {vendo && !editando && (
+        <div className="fundo" onClick={() => setVendoId(null)}>
+          <div className="gaveta" role="dialog" aria-modal="true" aria-label={e.titulo(vendo)} onClick={(x) => x.stopPropagation()}>
+            <button className="fechar" aria-label="Fechar" onClick={() => setVendoId(null)}>×</button>
+            <h2>{e.titulo(vendo)}</h2>
+            {vendo.contact_alert && <p className="etiqueta vermelho">{vendo.contact_alert}</p>}
+            <div className="botoes">{seletor(vendo)}{acoes(vendo, true)}</div>
+            <dl>
+              {e.campos.filter((c) => vendo[c.k] !== null && vendo[c.k] !== '' && vendo[c.k] !== undefined && !['name', 'title', 'contact_alert', e.status?.k].includes(c.k)).map((c) => (
+                <div key={c.k}>
+                  <dt>{c.r}</dt>
+                  <dd>
+                    {c.t === 'simnao' ? (vendo[c.k] ? 'Sim' : 'Não')
+                      : c.t === 'data' ? br(vendo[c.k])
+                      : c.t === 'ciclo' ? nomeCiclo(vendo[c.k])
+                      : c.t === 'link' && /^https?:\/\//i.test(vendo[c.k]) ? <a href={vendo[c.k]} target="_blank" rel="noopener noreferrer">Abrir link</a>
+                      : (TIPOS_TAREFA[vendo[c.k]] ?? String(vendo[c.k]))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {erro && <p className="erro" role="alert">{erro}</p>}
+            <div className="botoes rodape">
+              <button className="btn" onClick={() => { setErro(''); setEditando(vendo) }}>Editar</button>
+              {!e.fixo && <button className="btn perigo" disabled={ocupado} onClick={() => excluir(vendo)}>Excluir</button>}
+            </div>
+          </div>
+        </div>
+      )}
 
       {editando && (
         <div className="fundo">
-          <form className="cartao janela" onSubmit={salvar} role="dialog" aria-modal="true">
+          <form className="gaveta" onSubmit={salvar} role="dialog" aria-modal="true">
             <h2>{editando.id ? 'Editar' : 'Adicionar'} {e.nome}</h2>
             {e.campos.map((c) => (
               <label key={c.k} className={c.t === 'simnao' ? 'linha' : ''}>
@@ -196,13 +312,14 @@ export default function Lista({ tipo, linhas, ciclos = [], convidados = [], padr
             ))}
             <datalist id="opcoes-status">{opcoes.map((o) => <option key={o} value={o} />)}</datalist>
             {erro && <p className="erro" role="alert">{erro}</p>}
-            <div className="botoes">
-              <button disabled={ocupado}>Salvar</button>
-              <button type="button" className="leve" onClick={() => setEditando(null)}>Cancelar</button>
+            <div className="botoes rodape">
+              <button className="btn" disabled={ocupado}>Salvar</button>
+              <button type="button" className="btn leve" onClick={() => setEditando(null)}>Cancelar</button>
             </div>
           </form>
         </div>
       )}
+      {aviso && <div className="aviso" role="status">{aviso}</div>}
     </section>
   )
 }

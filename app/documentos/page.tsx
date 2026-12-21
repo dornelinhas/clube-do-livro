@@ -8,7 +8,7 @@ export default async function Pagina() {
     ['documents', 'project_info', 'cycles', 'guests', 'partnerships', 'funding', 'tasks'].map(ler),
   )
   return (
-    <Moldura titulo="Documentos do projeto">
+    <Moldura titulo="Documentos do projeto" sub="Links do projeto e resumo para o Drive.">
       <Resumo dados={{ projeto: projeto[0], ciclos, convidados, parcerias, financiamento, pendencias }} />
       <h2>Links</h2>
       <Lista tipo="documentos" linhas={documentos} />

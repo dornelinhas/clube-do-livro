@@ -15,9 +15,9 @@ export default function Resumo({ dados }: { dados: Parameters<typeof gerarResumo
         Incluir parcerias ainda em andamento (uso interno)
       </label>
       <div className="botoes">
-        <button onClick={() => { setTexto(gerarResumo(dados, interno)); setCopiado(false) }}>Gerar resumo</button>
+        <button className="btn" onClick={() => { setTexto(gerarResumo(dados, interno)); setCopiado(false) }}>Gerar resumo</button>
         {texto && (
-          <button className="leve" onClick={() => navigator.clipboard.writeText(texto).then(() => setCopiado(true))}>
+          <button className="btn leve" onClick={() => navigator.clipboard.writeText(texto).then(() => setCopiado(true))}>
             {copiado ? 'Copiado' : 'Copiar'}
           </button>
         )}

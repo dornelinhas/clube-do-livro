@@ -11,7 +11,7 @@ export default async function Pagina() {
     .filter((x) => x.data)
     .sort((a, b) => a.data.localeCompare(b.data))
   return (
-    <Moldura titulo="Calendário de prazos">
+    <Moldura titulo="Calendário de prazos" sub="Compromissos em ordem de data.">
       <details className="cartao">
         <summary>Ver as datas de todos os ciclos</summary>
         {datas.map((x) => (

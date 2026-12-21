@@ -1,27 +1,25 @@
-import Link from 'next/link'
 import { sair } from '@/app/actions'
+import Menu from './Menu'
 
-const MENU = [
-  ['/', 'Painel'], ['/pendencias', 'Pendências'], ['/ciclos', 'Ciclos'], ['/convidados', 'Convidados'],
-  ['/parcerias', 'Parcerias'], ['/financiamento', 'Financiamento'], ['/prazos', 'Calendário'],
-  ['/documentos', 'Documentos'], ['/historico', 'Histórico'],
-]
-
-export default function Moldura({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+export default function Moldura({ titulo, sub, children }: { titulo: string; sub?: string; children: React.ReactNode }) {
   return (
-    <>
-      <header>
-        <div className="topo">
+    <div className="casca">
+      <aside>
+        <div className="marca">
           <img src="/simbolo.png" alt="" />
-          <strong>Clube Nísia Floresta</strong>
-          <form action={sair}><button className="leve">Sair</button></form>
+          <span>Nísia<br />Floresta</span>
         </div>
-        <nav>{MENU.map(([h, r]) => <Link key={h} href={h}>{r}</Link>)}</nav>
-      </header>
+        <Menu />
+        <form action={sair} className="sair"><button>Sair</button></form>
+      </aside>
       <main>
-        <h1>{titulo}</h1>
+        <div className="cabeca">
+          <h1>{titulo}</h1>
+          {sub && <p>{sub}</p>}
+        </div>
         {children}
+        <form action={sair} className="sair-celular"><button className="btn leve">Sair da conta</button></form>
       </main>
-    </>
+    </div>
   )
 }
