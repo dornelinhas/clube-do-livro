@@ -3,7 +3,7 @@ import { entrar } from '../actions'
 export default async function Login({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = await searchParams
   return (
-    <main>
+    <main className="estreito">
       <img className="logo" src="/logo.png" alt="Clube de leitura Nísia Floresta" />
       <form className="cartao" action={entrar}>
         <h1>Entrar na administração</h1>

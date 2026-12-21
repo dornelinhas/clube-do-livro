@@ -14,7 +14,8 @@ body {
   font-family: Georgia, 'Times New Roman', serif;
   line-height: 1.5;
 }
-main { max-width: 34rem; margin: 0 auto; padding: 2rem 1rem; }
+main { max-width: 52rem; margin: 0 auto; padding: 1rem; }
+main.estreito { max-width: 30rem; padding-top: 2rem; }
 .cartao {
   background: var(--papel);
   border-top: 6px solid var(--ouro);
@@ -44,7 +45,32 @@ button {
   cursor: pointer;
 }
 button:hover { background: var(--terracota); }
-table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; }
-th, td { text-align: left; padding: 0.5rem 0; border-bottom: 1px solid #e2d6c3; }
-td:last-child, th:last-child { text-align: right; }
+.cartao { margin-bottom: 1rem; overflow-wrap: anywhere; }
+header { background: var(--papel); border-bottom: 3px solid var(--ouro); }
+.topo { display: flex; align-items: center; gap: 0.75rem; max-width: 52rem; margin: 0 auto; padding: 0.5rem 1rem; }
+.topo img { height: 2.5rem; }
+.topo form { margin-left: auto; }
+nav { display: flex; gap: 1rem; overflow-x: auto; max-width: 52rem; margin: 0 auto; padding: 0.25rem 1rem 0.6rem; white-space: nowrap; }
+a { color: var(--vinho); }
+h2 { color: var(--vinho); font-size: 1.15rem; }
+h3 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.cartao p { margin: 0.3rem 0; }
+select, textarea { font: inherit; padding: 0.55rem; border: 1px solid #8a7b70; border-radius: 6px; background: #fff; color: var(--tinta); max-width: 100%; }
+textarea { display: block; width: 100%; margin-top: 0.5rem; }
+label select { display: block; width: 100%; }
+label.linha { display: flex; gap: 0.5rem; align-items: center; margin: 0; }
+label.linha input { width: auto; margin: 0; }
+small { display: block; color: #5f534c; }
+.filtros, .botoes { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
+.filtros > input { flex: 1 1 12rem; width: auto; margin: 0; }
+button.leve { background: transparent; color: var(--vinho); border: 1px solid var(--vinho); }
+button.leve:hover { background: var(--creme); }
+button:disabled { opacity: 0.5; }
+.alerta { border-left: 5px solid var(--terracota); background: #fbe9dc; padding: 0.4rem 0.6rem; font-weight: bold; }
 .erro { color: var(--vinho); font-weight: bold; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.numeros a { margin: 0; text-decoration: none; color: var(--tinta); padding: 1rem; }
+.numeros strong { display: block; font-size: 2rem; color: var(--vinho); }
+.fundo { position: fixed; inset: 0; background: rgb(35 28 25 / 0.6); overflow-y: auto; padding: 1rem; z-index: 10; }
+.janela { max-width: 34rem; margin: 0 auto; }
+summary { cursor: pointer; color: var(--vinho); font-weight: bold; }
